@@ -23,7 +23,8 @@ KAFKA_CONSUMER_GROUP_ID = 'iot-consumer-group'
 POSTGRES_HOST = 'postgres'
 POSTGRES_DB = 'postgres'
 POSTGRES_USER = 'postgres_user'
-POSTGRES_PASSWORD = 'secret'
+import os
+POSTGRES_PASSWORD = os.environ.get("DB_PASSWORD", "secret")
 
 DLQ = KAFKA_TOPIC + '-dlq'
 FIELDS = 'ts device co humidity light lpg motion smoke temp'.split()

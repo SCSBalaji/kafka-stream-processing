@@ -1,0 +1,57 @@
+name: IoT pipeline
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      DB_PASSWORD: ci-placeholder
+      GRAFANA_PASSWORD: ci-placeholder
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          docker compose -f compose.prod.yml --profile ingest config -q
+          bash -n deploy/run.sh
+          docker compose -f compose.prod.yml --profile ingest build producer consumer
+          docker run --rm iot-consumer:local python test_step8.py
+          docker run --rm -e DB_PASSWORD=ci-check iot-consumer:local python -c "import consumer; assert consumer.POSTGRES_PASSWORD=='ci-check'"
+          docker run --rm iot-producer:local python -m py_compile producer.py
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ENABLE_DEPLOY == 'true'
+    environment: production
+    concurrency: iot-production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          docker build -t iot-consumer:$GITHUB_SHA consumer
+          docker build -t iot-producer:$GITHUB_SHA producer
+          docker run --rm iot-consumer:$GITHUB_SHA python test_step8.py
+      - name: Transfer images and deploy
+        env:
+          HOST: ${{ secrets.VM_HOST }}
+          USERNAME: ${{ secrets.VM_USER }}
+          KEY: ${{ secrets.VM_SSH_KEY }}
+          KNOWN: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          remote(){ ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$USERNAME@$HOST" "$@"; }
+          dir="iot/releases/$GITHUB_SHA"
+          remote "test -s iot/runtime.env && mkdir -p $dir"
+          docker save iot-consumer:$GITHUB_SHA iot-producer:$GITHUB_SHA | gzip | remote 'gzip -dc | docker load'
+          git archive HEAD compose.prod.yml deploy db/init.sql monitoring | remote "tar -xf - -C $dir"
+          remote "bash $dir/deploy/run.sh"

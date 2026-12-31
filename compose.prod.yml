@@ -1,0 +1,196 @@
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    environment:
+      ZOOKEEPER_SERVER_ID: 1
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    volumes:
+    - zkdata:/var/lib/zookeeper/data
+    - zklog:/var/lib/zookeeper/log
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - cub zk-ready localhost:2181 10
+      interval: 20s
+      timeout: 15s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+  broker:
+    image: confluentinc/cp-kafka:7.5.0
+    depends_on:
+    - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://broker:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+    volumes:
+    - brokerdata:/var/lib/kafka/data
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - kafka-topics --bootstrap-server localhost:9092 --list >/dev/null
+      interval: 20s
+      timeout: 15s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+  broker2:
+    image: confluentinc/cp-kafka:7.5.0
+    depends_on:
+    - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 2
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://broker2:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+    volumes:
+    - broker2data:/var/lib/kafka/data
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - kafka-topics --bootstrap-server localhost:9092 --list >/dev/null
+      interval: 20s
+      timeout: 15s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+  broker3:
+    image: confluentinc/cp-kafka:7.5.0
+    depends_on:
+    - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 3
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://broker3:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+    volumes:
+    - broker3data:/var/lib/kafka/data
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - kafka-topics --bootstrap-server localhost:9092 --list >/dev/null
+      interval: 20s
+      timeout: 15s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres_user
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    volumes:
+    - pgdata:/var/lib/postgresql/data
+    - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -h localhost -U postgres_user -d postgres
+      interval: 20s
+      timeout: 15s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+  consumer:
+    image: iot-consumer:${TAG:-local}
+    build: ./consumer
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+      broker2:
+        condition: service_healthy
+      broker3:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - python -c "import socket; [socket.create_connection((h,p),3).close() for h,p
+        in [('postgres',5432),('broker',9092)]]"
+      interval: 20s
+      timeout: 15s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+  producer:
+    image: iot-producer:${TAG:-local}
+    build: ./producer
+    profiles:
+    - ingest
+    volumes:
+    - ${HOME}/iot/dataset:/app/dataset:ro
+    - producer_logs:/app/logs
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.9.0
+    restart: unless-stopped
+    depends_on:
+    - broker
+    - broker2
+    - broker3
+    command:
+    - --kafka.server=broker:9092
+    - --kafka.server=broker2:9092
+    - --kafka.server=broker3:9092
+    ports:
+    - 127.0.0.1:9308:9308
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports:
+    - 127.0.0.1:9090:9090
+    volumes:
+    - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    - prometheus_data:/prometheus
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana:12.1.0
+    ports:
+    - 127.0.0.1:3000:3000
+    volumes:
+    - grafana_data:/var/lib/grafana
+    - ./monitoring/source.yml:/etc/grafana/provisioning/datasources/source.yml:ro
+    - ./monitoring/provider.yml:/etc/grafana/provisioning/dashboards/provider.yml:ro
+    - ./monitoring/iot.json:/etc/grafana/iot/iot.json:ro
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?set GRAFANA_PASSWORD}
+    restart: unless-stopped
+volumes:
+  zkdata: {}
+  zklog: {}
+  brokerdata: {}
+  broker2data: {}
+  broker3data: {}
+  pgdata: {}
+  producer_logs: {}
+  grafana_data: {}
+  prometheus_data: {}

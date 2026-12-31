@@ -21,6 +21,16 @@ __pycache__/
 # Jupyter/Notebooks
 .ipynb_checkpoints/
 
-# Tests & Benchmarks
+# Environment configuration
+.env
+.env.*
+runtime.env
+
+# SSH credentials
+*.pem
+*.key
+id_ed25519
+
+# Generated files
 benchmark-results/
-consumer/test_step8.py
+logs/
