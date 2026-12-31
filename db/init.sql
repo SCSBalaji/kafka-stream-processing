@@ -10,3 +10,6 @@ CREATE TABLE IF NOT EXISTS telemtry_data (
     temp DOUBLE PRECISION,
     PRIMARY KEY(ts, device)
 );
+
+CREATE INDEX IF NOT EXISTS idx_telemtry_device_ts
+ON telemtry_data(device, ts DESC);
