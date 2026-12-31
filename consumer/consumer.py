@@ -12,7 +12,7 @@ from kafka.structs import OffsetAndMetadata
 # Constants
 BATCH_SIZE = 500
 BATCH_FLUSH_INTERVAL = 5
-KAFKA_BROKER_URL = ['broker:9092', 'kafka-broker-2:9092', 'kafka-broker-3:9092']
+KAFKA_BROKER_URL = ['broker:9092', 'broker2:9092', 'broker3:9092']
 KAFKA_TOPIC = 'kafka-topic-postgress'
 KAFKA_CONSUMER_GROUP_ID = 'iot-consumer-group'
 

@@ -1,0 +1,156 @@
+{
+  "uid": "iot-kafka",
+  "title": "IoT Kafka",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Exporter up",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "iotprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"kafka\"}",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Exporter up"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Brokers",
+      "type": "stat",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "iotprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kafka_brokers",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Brokers"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Consumers",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "iotprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kafka_consumergroup_members{consumergroup=\"iot-consumer-group\"}",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Consumers"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Total lag",
+      "type": "stat",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "iotprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_consumergroup_lag{consumergroup=\"iot-consumer-group\",topic=\"kafka-topic-postgress\"})",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Total lag"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Lag by partition",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "iotprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kafka_consumergroup_lag{consumergroup=\"iot-consumer-group\",topic=\"kafka-topic-postgress\"}",
+          "instant": false,
+          "range": true,
+          "legendFormat": "Partition {{partition}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Under-replicated partitions",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "iotprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_topic_partition_under_replicated_partition{topic=\"kafka-topic-postgress\"})",
+          "instant": false,
+          "range": true,
+          "legendFormat": "Under-replicated partitions"
+        }
+      ]
+    }
+  ]
+}

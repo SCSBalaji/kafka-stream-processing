@@ -5,11 +5,11 @@ import logging
 import pandas as pd
 from kafka import KafkaProducer
 from kafka.admin import KafkaAdminClient, NewTopic
-from kafka.errors import TopicAlreadyExistsError
+from kafka.errors import KafkaError, TopicAlreadyExistsError
 
 # Constants
 FILE_PATH = "./dataset/iot_telemetry_data.csv"
-KAFKA_BROKER_URL = ['broker:9092', 'kafka-broker-2:9092', 'kafka-broker-3:9092']
+KAFKA_BROKER_URL = ['broker:9092', 'broker2:9092', 'broker3:9092']
 KAFKA_TOPIC = 'kafka-topic-postgress'
 KAFKA_ADMIN_CLIENT = 'admin-client'
 PRODUCER_CLIENT_ID = 'producer'
@@ -73,6 +73,18 @@ def create_topic_if_not_exists():
 
     finally:
         admin_client.close()
+
+def initialize_topic_with_retry():
+    for attempt in range(1, max_retries+1):
+        try:
+            create_topic_if_not_exists()
+            logging.info("Kafka topic initialization successful.")
+            return
+        except KafkaError as e:
+            logging.warning(f"Attempt {attempt}/{max_retries}: Topic initialization failed: {e}")
+            if attempt == max_retries:
+                raise
+            time.sleep(retry_delay)
 
 # Serializer
 def serializer(message):
@@ -154,7 +166,7 @@ def real_time_simulation(file_path=FILE_PATH):
 
 if __name__ == "__main__":
     try:
-        create_topic_if_not_exists()
+        initialize_topic_with_retry()
         real_time_simulation()
     finally:
         if producer is not None:

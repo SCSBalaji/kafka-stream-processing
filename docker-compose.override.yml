@@ -1,0 +1,37 @@
+services:
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.9.0
+    restart: unless-stopped
+    depends_on:
+      - broker
+      - broker2
+      - broker3
+    command:
+      - --kafka.server=broker:9092
+      - --kafka.server=broker2:9092
+      - --kafka.server=broker3:9092
+    ports:
+      - "127.0.0.1:9308:9308"
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/source.yml:/etc/grafana/provisioning/datasources/source.yml:ro
+      - ./monitoring/provider.yml:/etc/grafana/provisioning/dashboards/provider.yml:ro
+      - ./monitoring/iot.json:/etc/grafana/iot/iot.json:ro
+
+volumes:
+  grafana_data: {}
+  prometheus_data: {}
+
