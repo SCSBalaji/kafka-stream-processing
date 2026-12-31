@@ -97,6 +97,7 @@ services:
   
   consumer:
     build: ./consumer
+    restart: on-failure
     depends_on:
       - zookeeper
       - broker
